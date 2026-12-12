@@ -22,14 +22,14 @@ env:
 jobs:
   lint:
     name: Backend Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python and cache dependencies
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.10'
           cache: pipenv
@@ -51,14 +51,14 @@ jobs:
 
   test:
     name: Backend Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python and cache dependencies
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.10'
           cache: pipenv
@@ -80,12 +80,12 @@ jobs:
 
   build:
     name: Backend Docker Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     needs: [lint, test]
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Build backend Docker image
         run: |
