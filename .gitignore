@@ -42,3 +42,8 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Terraform execution plans
+tfplan
+tfplan.*
+*.tfplan
