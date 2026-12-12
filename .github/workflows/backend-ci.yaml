@@ -16,7 +16,6 @@ defaults:
     working-directory: starter/backend
 
 env:
-  PIPENV_VENV_IN_PROJECT: "1"
   PIPENV_NOSPIN: "1"
 
 jobs:
