@@ -188,6 +188,7 @@ resource "aws_iam_role_policy_attachment" "eks_service" {
 ##################
 
 resource "aws_eks_node_group" "main" {
+  ami_type        = "BOTTLEROCKET_x86_64"
   node_group_name = "udacity"
   cluster_name    = aws_eks_cluster.main.name
   version         = aws_eks_cluster.main.version
