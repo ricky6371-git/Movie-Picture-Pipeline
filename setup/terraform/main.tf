@@ -315,3 +315,24 @@ resource "aws_iam_user_policy_attachment" "github_action_ecr" {
   user       = aws_iam_user.github_action_user.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser"
 }
+
+resource "aws_iam_policy" "github_action_eks_discovery" {
+  name        = "MoviePipelineEKSDiscovery"
+  description = "Allow GitHub Actions to discover Movie Picture Pipeline EKS cluster"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "eks:DescribeCluster"
+        Resource = aws_eks_cluster.main.arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_user_policy_attachment" "github_action_eks" {
+  user       = aws_iam_user.github_action_user.name
+  policy_arn = aws_iam_policy.github_action_eks_discovery.arn
+}
