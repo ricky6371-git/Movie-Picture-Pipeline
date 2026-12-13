@@ -33,14 +33,14 @@ In the `starter` folder, you'll find 2 folders, one named `frontend` and one nam
 ### Backend
 
 1. A Continuous Integration workflow that:
-   1. Runs on `pull_requests` against the `main` branch,only when code in the frontend application changes.
+   1. Runs on `pull_requests` against the `main` branch,only when code in the backend application changes.
    2. Is able to be run on-demand (i.e. manually without needing to push code)
    3. Runs the following jobs in parallel:
-      1. Runs a linting job that fails if the code doesn't adhere to eslint rules
+      1. Runs a linting job that fails if the code doesn't adhere to Flake8 rules
       2. Runs a test job that fails if the test suite doesn't pass
    4. Runs a build job only if the lint and test jobs pass and successfully builds the application
 2. A Continuous Deployment workflow that:
-   1. Runs on `push` against the `main` branch, only when code in the frontend application changes.
+   1. Runs on `push` against the `main` branch, only when code in the backend application changes.
    2. Is able to be run on-demand (i.e. manually without needing to push code)
    3. Runs the same lint/test jobs as the Continuous Integration workflow
    4. Runs a build job only when the lint and test jobs pass
@@ -158,7 +158,7 @@ export FAIL_TEST=true
 CI=true npm test
 
 # Expect tests to be passing again
-unset MOVIE_HEADING
+unset FAIL_TEST
 CI=true npm test
 ```
 
@@ -249,7 +249,7 @@ To build the frontend application for a production deployment, they use the foll
 # The URL below would be the default backend URL when running locally
 docker build --build-arg=REACT_APP_MOVIE_API_URL=http://localhost:5000 --tag=mp-frontend:latest .
 
-docker run --name mp-frontend -p 3000:3000 -d mp-frontend]
+docker run --name mp-frontend -p 3000:3000 -d mp-frontend
 
 # Open the browser to localhost:3000 and you should see the list of movies,
 # provided the backend is already running and available on localhost:5000
@@ -387,7 +387,7 @@ docker logs -f mp-backend
 {"movies":[{"id":"123","title":"Top Gun: Maverick"},{"id":"456","title":"Sonic the Hedgehog"},{"id":"789","title":"A Quiet Place"}]}
 
 # Stop the application
-docker stop
+docker stop mp-backend
 ```
 
 ### Deploy Kubernetes manifests
@@ -406,6 +406,197 @@ kustomize edit set image backend=<ECR_REPO_URL>:<NEW_TAG_HERE>
 # Apply the manifests to the cluster
 kustomize build | kubectl apply -f -
 ```
+
+
+## Project Implementation Summary
+
+This project implements automated Continuous Integration and
+Continuous Deployment pipelines for the Movie Picture application
+using GitHub Actions, Docker, Amazon ECR, Amazon EKS, Terraform,
+and Kustomize.
+
+### Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | React, Node.js 18.14.2 |
+| Backend | Python 3.10, Flask, uWSGI |
+| CI/CD | GitHub Actions |
+| Frontend linting | ESLint |
+| Backend linting | Flake8 |
+| Frontend testing | Jest, React Testing Library |
+| Backend testing | Pytest |
+| Containerization | Docker |
+| Container registry | Amazon ECR |
+| Container orchestration | Amazon EKS |
+| Infrastructure as Code | Terraform 1.3.9 |
+| Kubernetes configuration | Kustomize |
+| Worker operating system | Bottlerocket |
+| AWS region | us-east-1 |
+
+### Architecture
+
+```mermaid
+flowchart TD
+    A[Developer] --> B[GitHub Repository]
+    B --> C[Pull Request to main]
+    B --> D[Push to main]
+    C --> E[Continuous Integration]
+    D --> F[Continuous Deployment]
+    E --> G[Lint and Test]
+    G --> H[Docker Build Validation]
+    F --> I[Lint and Test]
+    I --> J[Docker Build and SHA Tag]
+    J --> K[Amazon ECR]
+    K --> L[Kustomize and kubectl]
+    L --> M[Amazon EKS]
+    M --> N[Frontend Deployment]
+    M --> O[Backend Deployment]
+    P[User Browser] --> Q[Frontend LoadBalancer]
+    Q --> N
+    P --> R[Backend LoadBalancer]
+    R --> O
+```
+
+### GitHub Actions Workflows
+
+| Workflow | Configuration | Trigger | Result |
+|---|---|---|---|
+| Frontend CI | `.github/workflows/frontend-ci.yaml` | Pull request / Manual | Passed |
+| Backend CI | `.github/workflows/backend-ci.yaml` | Pull request / Manual | Passed |
+| Frontend CD | `.github/workflows/frontend-cd.yaml` | Push / Manual | Passed |
+| Backend CD | `.github/workflows/backend-cd.yaml` | Push / Manual | Passed |
+
+The workflows use application-specific path filters and support
+manual execution through workflow_dispatch.
+
+Linting and testing execute as independent jobs. Docker builds
+execute only after both jobs succeed.
+
+Deployment workflows authenticate to AWS, publish Docker images
+to Amazon ECR using the triggering Git commit SHA, update the
+Kubernetes image configuration using Kustomize, and deploy the
+application to Amazon EKS.
+
+### Successful Workflow Executions
+
+- [Frontend Continuous Integration](https://github.com/ricky6371-git/Movie-Picture-Pipeline/actions/runs/48991846671)
+- [Backend Continuous Integration](https://github.com/ricky6371-git/Movie-Picture-Pipeline/actions/runs/48993558344)
+- [Backend Continuous Deployment](https://github.com/ricky6371-git/Movie-Picture-Pipeline/actions/runs/49076987288)
+- [Frontend Continuous Deployment](https://github.com/ricky6371-git/Movie-Picture-Pipeline/actions/runs/49077669244)
+
+All four workflows were successfully validated through manual
+execution. Automatic pull request and push triggers are configured
+but were not independently exercised during final validation.
+
+### GitHub Repository Configuration
+
+Repository secrets:
+
+- `AWS_ACCESS_KEY_ID`
+- `AWS_SECRET_ACCESS_KEY`
+
+Repository variable:
+
+- `REACT_APP_MOVIE_API_URL`
+
+The frontend API URL must point to the publicly accessible backend
+LoadBalancer base URL without the `/movies` suffix.
+
+AWS credentials are stored in GitHub Actions secrets and are not
+committed to the repository.
+
+### AWS Infrastructure
+
+The Terraform configuration provisions:
+
+- Virtual Private Cloud and networking resources.
+- Amazon ECR repositories for frontend and backend images.
+- Amazon EKS cluster and managed worker node group.
+- IAM roles and deployment user permissions.
+- Supporting infrastructure from the starter configuration.
+
+The deployment user uses AmazonEC2ContainerRegistryPowerUser
+and a scoped IAM policy permitting eks:DescribeCluster for
+the project cluster.
+
+### Deployment Validation
+
+Final validation was completed on December 13, 2026.
+
+| Validation | Result |
+|---|---|
+| Frontend linting | Passed |
+| Frontend tests | 3 passed |
+| Backend linting | Passed |
+| Backend tests | 3 passed |
+| Frontend Docker build | Passed |
+| Backend Docker build | Passed |
+| ECR image publishing | Passed |
+| EKS worker node | Ready |
+| Backend deployment | 1/1 Ready |
+| Frontend deployment | 1/1 Ready |
+| Backend API | Valid JSON response |
+| Frontend HTTP response | 200 OK |
+| Browser integration | Passed |
+
+Both deployed container images were tagged with commit:
+
+`f94d9e2abb701811a69c100b8b7d56ad42a2bfe0`
+
+The deployed frontend successfully displayed:
+
+- Top Gun: Maverick
+- Sonic the Hedgehog
+- A Quiet Place
+
+### Implementation Challenges and Resolutions
+
+| Challenge | Resolution |
+|---|---|
+| Frontend ESLint formatting errors | Corrected ESLint configuration formatting |
+| Backend runner dependency incompatibility | Selected Ubuntu 22.04 for backend workflows |
+| Backend Docker COPY failure | Corrected destination directory syntax |
+| uWSGI compilation incompatibility | Applied a targeted compiler flag workaround |
+| Unsupported starter EKS version | Updated Kubernetes version to 1.36 |
+| Restricted inline IAM policy creation | Used managed IAM policy attachments |
+| Missing EKS discovery permission | Created a scoped EKS discovery policy |
+| Worker initialization failure | Selected a compatible Bottlerocket worker AMI |
+| Recurring worker registration failure | Rebooted the worker after permission evaluation |
+
+The AWS training environment exhibited intermittent organizational
+SCP restrictions that affected worker registration. A controlled
+worker reboot restored functionality, and both applications were
+successfully validated afterward.
+
+Permanent resolution of the organizational restrictions was not
+established.
+
+The frontend dependency audit also reported vulnerabilities in the
+starter dependency tree. Dependency upgrades were not performed
+as part of this CI/CD implementation.
+
+### Deployment Evidence
+
+The submission evidence includes screenshots of:
+
+1. Successful frontend CI workflow.
+2. Successful backend CI workflow.
+3. Successful backend CD workflow.
+4. Successful frontend CD workflow.
+5. Backend API response in the browser.
+6. Frontend application displaying all three movies.
+7. Kubernetes deployment and HTTP validation.
+
+### Resource Cleanup
+
+AWS infrastructure is temporary and intended for project validation.
+After collecting deployment evidence, remove the application
+LoadBalancer services and associated deployments, remove the
+deployment user's access keys, and destroy the Terraform-managed
+infrastructure.
+
+Public application URLs will no longer be available after cleanup.
 
 ## License
 
